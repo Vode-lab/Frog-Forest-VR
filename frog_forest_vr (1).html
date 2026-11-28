@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Frog Forest VR</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#071b16;font-family:system-ui,Arial;color:white}
+#hud{position:fixed;top:12px;left:12px;z-index:5;background:#071b16cc;padding:12px 14px;border:1px solid #8be5a2;border-radius:14px;max-width:260px}
+#hud b{color:#a8ffb8}#hud small{display:block;line-height:1.35;margin-top:5px}
+#actions{position:fixed;bottom:18px;left:0;right:0;z-index:5;display:flex;justify-content:center;gap:12px}
+button{border:0;border-radius:999px;padding:13px 18px;font-weight:800;background:#a8ffb8;color:#07351f;font-size:15px}
+#look{position:fixed;inset:0;z-index:2;touch-action:none}
+#status{position:fixed;bottom:75px;left:0;right:0;text-align:center;z-index:5;text-shadow:0 2px 5px #000}
+</style>
+</head>
+<body>
+<div id="hud"><b>🐸 FROG FOREST</b><small>Explore the forest and collect 5 glowing lily gems.<br>Phone: drag to look, use buttons to move.<br>Quest: open in the Quest Browser and press ENTER VR.</small><div id="score">Gems: 0 / 5</div></div>
+<div id="look"></div>
+<div id="status">Find the glowing gems!</div>
+<div id="actions"><button id="left">◀</button><button id="forward">▲ MOVE</button><button id="right">▶</button><button id="vr">ENTER VR</button></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { VRButton } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/webxr/VRButton.js';
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x8ad8c0);
+scene.fog=new THREE.Fog(0x8ad8c0,18,75);
+const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,150);
+camera.position.set(0,1.65,8);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.xr.enabled=true;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xd8fff0,0x426044,2));
+const sun=new THREE.DirectionalLight(0xfff1c9,2.2);sun.position.set(-8,16,7);sun.castShadow=true;scene.add(sun);
+
+const mat=(color,roughness=.85)=>new THREE.MeshStandardMaterial({color,roughness});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(180,180),mat(0x397d48));ground.rotation.x=-Math.PI/2;ground.position.y=-.08;ground.receiveShadow=true;scene.add(ground);
+const path=new THREE.Mesh(new THREE.PlaneGeometry(5,90),mat(0xb6a16b));path.rotation.x=-Math.PI/2;path.position.set(0,-.06,-20);scene.add(path);
+function tree(x,z,s=1){
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.22*s,.34*s,2.4*s,7),mat(0x68452b));trunk.position.set(x,1.1*s,z);trunk.castShadow=true;scene.add(trunk);
+ for(let i=0;i<3;i++){let crown=new THREE.Mesh(new THREE.IcosahedronGeometry((1.25-i*.13)*s,1),mat([0x25834b,0x36a85b,0x1f7043][i]));crown.position.set(x+(i-1)*.35*s,2.4*s+i*.38*s,z);crown.castShadow=true;scene.add(crown);}
+}
+for(let z=-48;z<16;z+=5){tree(-5.5-(Math.random()*2),z,.8+Math.random()*.7);tree(5.5+Math.random()*2,z,.8+Math.random()*.7);}
+for(let i=0;i<55;i++){let x=(Math.random()-.5)*35,z=-Math.random()*65; if(Math.abs(x)>7)tree(x,z,.45+Math.random()*.5);}
+function rock(x,z,s){let o=new THREE.Mesh(new THREE.DodecahedronGeometry(s,0),mat(0x687c68));o.position.set(x,s*.5,z);o.scale.y=.65;o.castShadow=true;scene.add(o)}
+for(let i=0;i<24;i++)rock((Math.random()-.5)*18,-Math.random()*55,.3+Math.random()*.8);
+
+// Pond and stepping stones
+const pond=new THREE.Mesh(new THREE.CircleGeometry(4,48),new THREE.MeshStandardMaterial({color:0x32a9b4,roughness:.25,metalness:.1}));pond.rotation.x=-Math.PI/2;pond.position.set(11,-.015,-23);scene.add(pond);
+for(let i=0;i<8;i++){let a=i/8*Math.PI*2;let stone=new THREE.Mesh(new THREE.CylinderGeometry(.65,.8,.25,8),mat(0xb4b69a));stone.position.set(11+Math.cos(a)*3,.12,-23+Math.sin(a)*3);scene.add(stone);}
+
+// Simple frog buddy at the start
+const frog=new THREE.Group();const green=mat(0x52d65c),white=mat(0xf5fff0),black=mat(0x101a16);
+let body=new THREE.Mesh(new THREE.SphereGeometry(.48,20,16),green);body.scale.set(.85,1.1,.65);body.position.y=.85;frog.add(body);
+let belly=new THREE.Mesh(new THREE.SphereGeometry(.34,16,12),white);belly.scale.set(1,.95,.3);belly.position.set(0,.8,-.27);frog.add(belly);
+for(let x of [-.23,.23]){let eye=new THREE.Mesh(new THREE.SphereGeometry(.16,16,12),white);eye.position.set(x,1.34,-.2);frog.add(eye);let pupil=new THREE.Mesh(new THREE.SphereGeometry(.075,12,10),black);pupil.position.set(x,1.34,-.34);frog.add(pupil);}
+frog.position.set(2,0,4);scene.add(frog);
+
+// Gems
+const gems=[];
+for(let i=0;i<5;i++){let a=new THREE.Mesh(new THREE.OctahedronGeometry(.42),new THREE.MeshStandardMaterial({color:0x8efffa,emissive:0x20c9d4,emissiveIntensity:1.6,metalness:.3,roughness:.2}));a.position.set([-3,3,-2,1,12][i],1.15,[-9,-18,-30,-42,-25][i]);scene.add(a);gems.push(a);}
+let collected=0, yaw=0, pitch=0, move=0,turn=0;
+const keys={};addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+function hold(id,fn){let b=document.getElementById(id);b.addEventListener('pointerdown',e=>{e.preventDefault();fn(true)});['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,()=>fn(false)));}
+hold('forward',v=>move=v?1:0);hold('left',v=>turn=v?1:0);hold('right',v=>turn=v?-1:0);
+let dragging=false,px=0,py=0;const look=document.getElementById('look');
+look.addEventListener('pointerdown',e=>{dragging=true;px=e.clientX;py=e.clientY;look.setPointerCapture(e.pointerId)});
+look.addEventListener('pointerup',()=>dragging=false);
+look.addEventListener('pointermove',e=>{if(!dragging||renderer.xr.isPresenting)return;yaw-=(e.clientX-px)*.004;pitch=Math.max(-.8,Math.min(.8,pitch-(e.clientY-py)*.003));px=e.clientX;py=e.clientY;});
+document.getElementById('vr').onclick=()=>{if(navigator.xr)renderer.xr.enabled=true;else document.getElementById('status').textContent='Open this page in a VR-capable Quest Browser to enter VR.';};
+document.getElementById('vr').replaceWith(VRButton.createButton(renderer));
+const clock=new THREE.Clock();
+function animate(){
+ const dt=Math.min(clock.getDelta(),.04);
+ if(!renderer.xr.isPresenting){
+  const f=move||((keys.w||keys.arrowup)?1:0)-((keys.s||keys.arrowdown)?1:0);
+  const t=turn||((keys.a||keys.arrowleft)?1:0)-((keys.d||keys.arrowright)?1:0);
+  yaw+=t*dt*1.8;
+  const dir=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+  if(f)camera.position.addScaledVector(dir,f*dt*5);
+  camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;
+ }
+ for(const g of gems){if(!g.visible)continue;g.rotation.y+=dt*1.5;g.position.y=1.15+Math.sin(performance.now()*.002+g.position.z)*.13;
+  const p=new THREE.Vector3();g.getWorldPosition(p);const c=new THREE.Vector3();camera.getWorldPosition(c);if(p.distanceTo(c)<1.25){g.visible=false;collected++;document.getElementById('score').textContent=`Gems: ${collected} / 5`;document.getElementById('status').textContent=collected===5?'YOU DID IT! The forest is saved! 🐸':'Gem collected! Keep exploring!';}
+ }
+ frog.rotation.y=Math.sin(performance.now()*.001)*.2;
+ renderer.render(scene,camera);
+}
+renderer.setAnimationLoop(animate);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
